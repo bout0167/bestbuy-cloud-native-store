@@ -1,0 +1,60 @@
+
+services:
+
+  customer-frontend:
+    build:
+      context: ./customer-frontend
+      args:
+        VITE_STORE_API_URL: http://localhost:8001
+        VITE_FULFILLMENT_API_URL: http://localhost:8003
+    ports:
+      - "5173:80"
+    depends_on:
+      - store-api
+
+  employee-frontend:
+    build:
+      context: ./employee-frontend
+      args:
+        VITE_STORE_API_URL: http://localhost:8001
+        VITE_FULFILLMENT_API_URL: http://localhost:8003
+    ports:
+      - "5174:80"
+    depends_on:
+      - store-api
+      - fulfillment-api
+
+  manager-frontend:
+    build:
+      context: ./manager-frontend
+      args:
+        VITE_STORE_API_URL: http://localhost:8001
+    ports:
+      - "5175:80"
+    depends_on:
+      - store-api
+
+  store-api:
+    build:
+      context: ./store-api
+    env_file:
+      - ./store-api/.env
+    ports:
+      - "8001:8001"
+
+  fulfillment-api:
+    build:
+      context: ./fulfillment-api
+    env_file:
+      - ./fulfillment-api/.env
+    ports:
+      - "8003:8003"
+
+  fulfillment-worker:
+    build:
+      context: ./fulfillment-api
+    command: ["python", "worker.py"]
+    env_file:
+      - ./fulfillment-api/.env
+    depends_on:
+      - fulfillment-api

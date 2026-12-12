@@ -1,44 +1,62 @@
 
-import sqlite3
-from pathlib import Path
+import os
+from dotenv import load_dotenv
+from azure.cosmos import CosmosClient, exceptions
 
-DB_PATH = Path(__file__).resolve().parents[1] / "data" / "bestbuy.db"
+load_dotenv()
+
+COSMOS_ENDPOINT = os.getenv("COSMOS_ENDPOINT")
+COSMOS_KEY = os.getenv("COSMOS_KEY")
+DATABASE_NAME = os.getenv("COSMOS_DATABASE", "BestBuyDB")
+CONTAINER_NAME = os.getenv("COSMOS_CONTAINER", "Orders")
+
+if not COSMOS_ENDPOINT or not COSMOS_KEY:
+    raise ValueError("Cosmos DB environment variables are missing.")
+
+client = CosmosClient(COSMOS_ENDPOINT, credential=COSMOS_KEY)
+
+database = client.get_database_client(DATABASE_NAME)
+orders_container = database.get_container_client(CONTAINER_NAME)
+analytics_container = database.get_container_client("Analytics")
 
 
-def connect():
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-
-    connection = sqlite3.connect(DB_PATH, timeout=10)
-    connection.row_factory = sqlite3.Row
-
-    return connection
+def create_order(order):
+    return orders_container.create_item(body=order)
 
 
-def initialize_database():
-    with connect() as connection:
+def get_all_orders():
+    query = """
+        SELECT * FROM c
+        ORDER BY c.created_at DESC
+    """
 
-        connection.execute("""
-            CREATE TABLE IF NOT EXISTS orders (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                customer_name TEXT NOT NULL,
-                product_name TEXT NOT NULL,
-                quantity INTEGER NOT NULL,
-                unit_price REAL NOT NULL,
-                total REAL NOT NULL,
-                status TEXT NOT NULL DEFAULT 'Pending',
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
+    return list(
+        orders_container.query_items(
+            query=query,
+            enable_cross_partition_query=True
+        )
+    )
 
-        connection.execute("""
-            CREATE TABLE IF NOT EXISTS order_items (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                order_id INTEGER NOT NULL,
-                product_id INTEGER NOT NULL,
-                product_name TEXT NOT NULL,
-                quantity INTEGER NOT NULL,
-                unit_price REAL NOT NULL,
-                subtotal REAL NOT NULL,
-                FOREIGN KEY (order_id) REFERENCES orders(id)
-            )
-        """)
+
+def get_order(order_id):
+    try:
+        return orders_container.read_item(
+            item=order_id,
+            partition_key=order_id
+        )
+    except exceptions.CosmosResourceNotFoundError:
+        return None
+
+
+def update_order(order):
+    return orders_container.upsert_item(body=order)
+
+def get_analytics_records():
+    query = "SELECT * FROM c"
+
+    return list(
+        analytics_container.query_items(
+            query=query,
+            enable_cross_partition_query=True
+        )
+    )
