@@ -1,0 +1,20 @@
+name: Store API CI/CD
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'store-api/**'
+      - '.github/workflows/store-api.yml'
+      - '.github/workflows/deploy-component.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/deploy-component.yml
+    with:
+      context: store-api
+      image: bestbuy-store-api
+      deployment: store-api
+      container: store-api
+    secrets: inherit

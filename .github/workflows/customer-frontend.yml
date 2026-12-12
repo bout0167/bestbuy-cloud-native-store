@@ -1,0 +1,23 @@
+name: Customer Frontend CI/CD
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'customer-frontend/**'
+      - '.github/workflows/customer-frontend.yml'
+      - '.github/workflows/deploy-component.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/deploy-component.yml
+    with:
+      context: customer-frontend
+      image: bestbuy-customer-frontend
+      deployment: customer-frontend
+      container: customer-frontend
+      build_args: |
+        VITE_STORE_API_URL=http://172.195.85.99:8001
+        VITE_FULFILLMENT_API_URL=http://158.23.250.216:8003
+    secrets: inherit

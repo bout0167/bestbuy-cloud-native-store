@@ -18,4 +18,7 @@ node_modules/
 dist/
 
 # System
-.DS_Store
+.DS_Storegithub-actions-kubeconfig.yaml
+
+# Local GitHub Actions deployment credentials
+github-actions-kubeconfig.yaml

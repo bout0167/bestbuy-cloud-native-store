@@ -1,0 +1,22 @@
+name: Manager Frontend CI/CD
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'manager-frontend/**'
+      - '.github/workflows/manager-frontend.yml'
+      - '.github/workflows/deploy-component.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/deploy-component.yml
+    with:
+      context: manager-frontend
+      image: bestbuy-manager-frontend
+      deployment: manager-frontend
+      container: manager-frontend
+      build_args: |
+        VITE_STORE_API_URL=http://172.195.85.99:8001
+    secrets: inherit

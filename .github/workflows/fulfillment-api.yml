@@ -1,0 +1,20 @@
+name: Fulfillment API CI/CD
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'fulfillment-api/**'
+      - '.github/workflows/fulfillment-api.yml'
+      - '.github/workflows/deploy-component.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/deploy-component.yml
+    with:
+      context: fulfillment-api
+      image: bestbuy-fulfillment-api
+      deployment: fulfillment-api
+      container: fulfillment-api
+    secrets: inherit
