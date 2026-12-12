@@ -147,23 +147,31 @@ curl http://<STORE_API_IP>:8001/analytics
 
 ## 9. Estimated Monthly Cost
 
-Assumptions: 10,000 orders per month, `mexicocentral`, prices before student credits.
+Assumptions: 10,000 orders per month (about 20,000 events), `mexicocentral`, 730 hours per month, 1 USD = 1.43 CAD, prices before student credits.
 
 | Service | Tier and usage | CAD per month |
 |---|---|---:|
-| AKS compute | TODO | TODO |
-| Cosmos DB | TODO | TODO |
-| Service Bus | TODO | TODO |
-| Event Hubs | TODO | TODO |
-| Stream Analytics | TODO | TODO |
-| Load balancer and public IPs | TODO | TODO |
-| **Total** | | **TODO** |
+| AKS node | 1 x Standard_D2as_v4, free control plane | 110.65 |
+| OS disk | 128 GB premium SSD | 28.19 |
+| Load balancer | Standard | 26.10 |
+| Public IPs | 7 (6 services and 1 outbound) | 36.54 |
+| Service Bus | Basic, under 1 million operations | 0.04 |
+| Event Hubs | Basic, 1 throughput unit | 15.66 |
+| Stream Analytics | 1/3 SU V2, always running | 141.27 |
+| Cosmos DB | Serverless, about 4 million RUs and 1 GB | 1.79 |
+| **Total** | | **360.24** |
 
-Source: [Azure Pricing Calculator](https://azure.microsoft.com/en-ca/pricing/calculator/)
+Source: [Azure Pricing Calculator](https://azure.microsoft.com/en-ca/pricing/calculator/). _TODO: verify each price there and add your saved estimate link._
+
+**Main cost:** Stream Analytics bills while running, even with little traffic. A scheduled summary job could cost less, but would need custom code.
 
 ## 10. Troubleshooting
 
-_TODO: describe one real problem, what you tried and what the results showed._
+**Problem:** GitHub Actions deployments failed while waiting for the rollout.
+
+**What I tried:** `kubectl get pods` showed the new pods as `Pending`, and the events showed `Insufficient cpu` on the single node. I lowered the CPU and memory requests to `25m` and `64Mi`, and used the `Recreate` strategy for the backend services.
+
+**Result:** all six deployments became ready. The trade-off is a short downtime during each deployment.
 
 ## 11. Starter Code and AI Use
 
