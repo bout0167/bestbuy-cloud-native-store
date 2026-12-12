@@ -1,247 +1,178 @@
 # Best Buy Cloud-Native Store
 
-A cloud-native e-commerce application built with React, FastAPI, Docker, and Microsoft Azure.
+A cloud-native store built with React, FastAPI, Docker and Microsoft Azure. Customers place orders, employees fulfill them, and managers view sales analytics.
 
-The application includes three web portals for customers, employees, and managers, supported by backend services, order processing, and business analytics.
-
-## 1. Features
-
-- **Customer Store:** Browse products and place orders.
-- **Employee Portal:** View and manage customer orders.
-- **Manager Dashboard:** View sales, revenue, and product analytics.
-- **Order Processing:** Asynchronous fulfillment using Azure Service Bus.
-- **Analytics:** Event processing using Azure Event Hubs and Stream Analytics.
-- **Cloud Deployment:** Application components deployed to Azure Kubernetes Service (AKS).
-- **CI/CD:** Automated builds and deployments using GitHub Actions.
-
-## 2. Architecture
-
-### Application Components
-
-| Component | Technology |
-|---|---|
-| Customer Frontend | React, Vite, Nginx |
-| Employee Frontend | React, Vite, Nginx |
-| Manager Frontend | React, Vite, Nginx |
-| Store API | Python, FastAPI |
-| Fulfillment API | Python, FastAPI |
-| Fulfillment Worker | Python |
-
-### Azure Services
-
-| Service | Purpose |
-|---|---|
-| Azure Kubernetes Service | Runs the application |
-| Azure Cosmos DB | Stores orders and analytics |
-| Azure Service Bus | Handles fulfillment messages |
-| Azure Event Hubs | Receives order events |
-| Azure Stream Analytics | Processes analytics data |
-
-### Architecture Diagram
+## 1. Architecture
 
 ```mermaid
 flowchart TB
-    C["Customer"] --> CF["Customer Frontend"]
-    E["Employee"] --> EF["Employee Frontend"]
-    M["Manager"] --> MF["Manager Frontend"]
+    C[Customer] --> CF[Customer Frontend]
+    E[Employee] --> EF[Employee Frontend]
+    M[Manager] --> MF[Manager Frontend]
 
-    CF --> SA["Store API"]
-    CF --> FA["Fulfillment API"]
-    EF --> FA
-    MF --> SA
+    CF -->|products, new orders| SA[Store API]
+    EF -->|list orders| SA
+    EF -->|fulfill order| FA[Fulfillment API]
+    MF -->|analytics| SA
 
-    SA --> SB["Azure Service Bus"]
-    SB --> FW["Fulfillment Worker"]
-    FW --> DB["Cosmos DB"]
+    SA <-->|orders and analytics| DB[(Cosmos DB)]
+    FA -->|set Processing| DB
+    FA -->|send message| SB[Service Bus queue]
+    SB --> FW[Fulfillment Worker]
+    FW -->|set Fulfilled| DB
 
-    SA --> EH["Azure Event Hubs"]
-    EH --> ASA["Stream Analytics"]
-    ASA --> DB
-
-    SA --> DB
+    SA -->|OrderCreated| EH[Event Hubs]
+    FW -->|OrderFulfilled| EH
+    EH --> ASA[Stream Analytics]
+    ASA -->|summaries| DB
 ```
 
-## 3. Order and Analytics Workflow
+## 2. Workflows
 
-**Order Fulfillment**
-1. Customer places an order.
-2. Store API saves the order in Cosmos DB.
-3. A fulfillment message is sent to Azure Service Bus.
-4. The Fulfillment Worker processes the message.
-5. Order status is updated.
+**Orders**
+1. The customer places an order. The Store API saves it in Cosmos DB as `Pending`.
+2. The employee clicks **Fulfill Order**. The Fulfillment API sets it to `Processing` and sends a message to Service Bus.
+3. The Fulfillment Worker reads the message and sets the order to `Fulfilled`.
 
 **Analytics**
-1. Order events are sent to Event Hubs.
-2. Stream Analytics processes the events using five-minute windows.
-3. Results are stored in Cosmos DB.
-4. The Manager Dashboard retrieves the analytics through the Store API.
+
+Business question: **Which products sell the most units, and how much revenue does each one bring in?**
+
+1. The Store API and Fulfillment Worker send order events to Event Hubs.
+2. Stream Analytics groups the events in five-minute windows.
+3. The results are saved in the Cosmos DB `Analytics` container.
+4. The Manager Dashboard reads them through the Store API.
+
+Revenue and units are counted when an order is created, including orders not yet fulfilled.
+
+**How the result is checked:** _TODO: add your Stream Analytics query and a comparison of its totals with the `Orders` container._
+
+**Limitation:** if publishing an event fails, the order is still saved, so analytics can undercount.
+
+## 3. Components
+
+| Component | Source | Docker Hub image | GitHub Actions |
+|---|---|---|---|
+| Customer Frontend | [customer-frontend](customer-frontend) | [image](https://hub.docker.com/r/bou0167/bestbuy-customer-frontend) | [workflow](https://github.com/bout0167/bestbuy-cloud-native-store/actions/workflows/customer-frontend.yml) |
+| Employee Frontend | [employee-frontend](employee-frontend) | [image](https://hub.docker.com/r/bou0167/bestbuy-employee-frontend) | [workflow](https://github.com/bout0167/bestbuy-cloud-native-store/actions/workflows/employee-frontend.yml) |
+| Manager Frontend | [manager-frontend](manager-frontend) | [image](https://hub.docker.com/r/bou0167/bestbuy-manager-frontend) | [workflow](https://github.com/bout0167/bestbuy-cloud-native-store/actions/workflows/manager-frontend.yml) |
+| Store API | [store-api](store-api) | [image](https://hub.docker.com/r/bou0167/bestbuy-store-api) | [workflow](https://github.com/bout0167/bestbuy-cloud-native-store/actions/workflows/store-api.yml) |
+| Fulfillment API | [fulfillment-api](fulfillment-api) | [image](https://hub.docker.com/r/bou0167/bestbuy-fulfillment-api) | [workflow](https://github.com/bout0167/bestbuy-cloud-native-store/actions/workflows/fulfillment-api.yml) |
+| Fulfillment Worker | [worker.py](fulfillment-api/worker.py) | [image](https://hub.docker.com/r/bou0167/bestbuy-fulfillment-worker) | [workflow](https://github.com/bout0167/bestbuy-cloud-native-store/actions/workflows/fulfillment-worker.yml) |
 
 ## 4. Azure Configuration
 
 | Setting | Value |
 |---|---|
-| Resource Group | `rg-bestbuy-store` |
-| AKS Cluster | `bestbuy-aks` |
+| Resource group | `rg-bestbuy-store` |
+| AKS cluster | `bestbuy-aks` |
 | Region | `mexicocentral` |
 | Namespace | `bestbuy` |
-| Cosmos DB Database | `BestBuyDB` |
-| Cosmos DB Containers | `Orders`, `Analytics` |
-| Service Bus Queue | `order-fulfillment` |
+| Cosmos DB database | `BestBuyDB` |
+| Cosmos DB containers | `Orders`, `Analytics` |
+| Service Bus queue | `order-fulfillment` |
 | Event Hub | `order-events` |
 
-## 5. Docker Images
+## 5. Service Choices
 
-All application images are published to Docker Hub.
+| Service | Why | Trade-off considered |
+|---|---|---|
+| AKS | Runs and updates all containers | More setup than Azure Container Apps |
+| Cosmos DB | Stores orders as JSON documents | Harder to run reporting queries than Azure SQL |
+| Service Bus | Reliable queue with retries for fulfillment | Costs more than Storage Queues at higher tiers |
+| Event Hubs | Receives a stream of order events | A second messaging service to manage |
+| Stream Analytics | Summarizes events without custom code | Bills while running, even with few orders |
 
-| Component | Image |
-|---|---|
-| Customer Frontend | `bou0167/bestbuy-customer-frontend` |
-| Employee Frontend | `bou0167/bestbuy-employee-frontend` |
-| Manager Frontend | `bou0167/bestbuy-manager-frontend` |
-| Store API | `bou0167/bestbuy-store-api` |
-| Fulfillment API | `bou0167/bestbuy-fulfillment-api` |
-| Fulfillment Worker | `bou0167/bestbuy-fulfillment-worker` |
+## 6. Deployment
 
-[Docker Hub](https://hub.docker.com/u/bou0167)
-
-## 6. Kubernetes Deployment
-
-Connect to AKS:
+The Azure resources in section 4 must already exist.
 
 ```bash
 az login
-
-az aks get-credentials \
-  --resource-group rg-bestbuy-store \
-  --name bestbuy-aks
+az aks get-credentials --resource-group rg-bestbuy-store --name bestbuy-aks
+kubectl apply -f "Deployment Files/kubernetes/00-namespace.yaml"
 ```
 
-Deploy the Kubernetes manifests:
+Create the Secrets (replace each placeholder; never commit real values):
 
 ```bash
-kubectl apply -f "Deployment Files/kubernetes/" -n bestbuy
+kubectl create secret generic store-api-secrets -n bestbuy \
+  --from-literal=COSMOS_ENDPOINT='<endpoint>' \
+  --from-literal=COSMOS_KEY='<key>' \
+  --from-literal=EVENT_HUB_CONNECTION_STRING='<connection-string>'
+
+kubectl create secret generic fulfillment-api-secrets -n bestbuy \
+  --from-literal=COSMOS_ENDPOINT='<endpoint>' \
+  --from-literal=COSMOS_KEY='<key>' \
+  --from-literal=EVENT_HUB_CONNECTION_STRING='<connection-string>' \
+  --from-literal=SERVICE_BUS_CONNECTION_STRING='<connection-string>'
 ```
 
-Check the deployment:
+Deploy:
 
 ```bash
-kubectl get pods -n bestbuy
-kubectl get services -n bestbuy
+kubectl apply -f "Deployment Files/kubernetes/"
+kubectl get pods,services -n bestbuy
 ```
 
-### Accessing the Frontends
+Copy the external IPs of the two API services into the frontend workflow files, then push so the frontends are rebuilt.
 
-Due to the Azure public IP quota, the frontend applications are accessed using port-forwarding.
+The manifests contain starting image tags. GitHub Actions replaces them with commit SHA tags, so run the workflows again after re-applying the manifests.
 
-Run each command in a separate terminal:
+### Open the applications
+
+Run each command in its own terminal:
 
 ```bash
 kubectl port-forward svc/customer-frontend-service 5173:80 -n bestbuy
-```
-
-```bash
 kubectl port-forward svc/employee-frontend-service 5174:80 -n bestbuy
-```
-
-```bash
 kubectl port-forward svc/manager-frontend-service 5175:80 -n bestbuy
 ```
 
-| Application | URL |
-|---|---|
-| Customer | http://localhost:5173 |
-| Employee | http://localhost:5174 |
-| Manager | http://localhost:5175 |
+Customer: http://localhost:5173, Employee: http://localhost:5174, Manager: http://localhost:5175
 
-Keep the terminals open while using the applications.
+## 7. CI/CD
 
-## 7. Repository Structure
+Each component has its own workflow that calls a shared reusable workflow. It builds the image, pushes it to Docker Hub, updates the AKS deployment and checks the rollout.
 
-```text
-fullstack final/
-├── customer-frontend/
-├── employee-frontend/
-├── manager-frontend/
-├── store-api/
-├── fulfillment-api/
-│   └── worker.py
-├── analytics/
-├── data/
-├── Deployment Files/
-│   └── kubernetes/
-├── docs/
-├── .github/
-│   └── workflows/
-└── README.md
-```
+Required repository secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `KUBE_CONFIG` (base64 encoded).
 
-## 8. CI/CD
-
-GitHub Actions automates the build and deployment of all six application components.
-
-Each component has its own workflow, using a shared reusable workflow.
-
-The pipeline:
-
-1. Builds the Docker image.
-2. Pushes the image to Docker Hub.
-3. Connects to AKS.
-4. Updates the corresponding Kubernetes Deployment.
-5. Verifies the deployment rollout.
-
-GitHub repository secrets:
-
-- `DOCKERHUB_USERNAME`
-- `DOCKERHUB_TOKEN`
-- `KUBE_CONFIG`
-
-[View GitHub Actions](../../actions)
-
-## 9. Monitoring
-
-Check application Pods:
+## 8. Monitoring
 
 ```bash
 kubectl get pods -n bestbuy
-```
-
-View worker logs:
-
-```bash
 kubectl logs deployment/fulfillment-worker -n bestbuy --tail=50
+curl http://<STORE_API_IP>:8001/analytics
 ```
 
-Check analytics:
+## 9. Estimated Monthly Cost
 
-```bash
-curl http://172.195.85.99:8001/analytics
-```
+Assumptions: 10,000 orders per month, `mexicocentral`, prices before student credits.
 
-The analytics endpoint returns order counts, fulfilled orders, revenue, items sold, and product performance.
+| Service | Tier and usage | CAD per month |
+|---|---|---:|
+| AKS compute | TODO | TODO |
+| Cosmos DB | TODO | TODO |
+| Service Bus | TODO | TODO |
+| Event Hubs | TODO | TODO |
+| Stream Analytics | TODO | TODO |
+| Load balancer and public IPs | TODO | TODO |
+| **Total** | | **TODO** |
 
-## 10. Estimated Azure Costs
+Source: [Azure Pricing Calculator](https://azure.microsoft.com/en-ca/pricing/calculator/)
 
-The cost estimate is based on 10,000 orders per month.
+## 10. Troubleshooting
 
-| Service | Monthly Cost (CAD) |
-|---|---:|
-| AKS / Compute | To calculate |
-| Cosmos DB | To calculate |
-| Service Bus | To calculate |
-| Event Hubs | To calculate |
-| Stream Analytics | To calculate |
-| Networking | To calculate |
-| **Total** | **To calculate** |
+_TODO: describe one real problem, what you tried and what the results showed._
 
-[Azure Pricing Calculator](https://azure.microsoft.com/en-ca/pricing/calculator/)
+## 11. Starter Code and AI Use
 
-## 11. AI Usage
+**Starter code:** _TODO: name anything you reused and what you changed, or state that none was used._
 
-AI tools were used to assist with development, architecture, Azure configuration, troubleshooting, CI/CD, and documentation. Suggestions were reviewed and adapted during implementation.
+**AI use:** AI tools, including Claude (Anthropic), helped with development, architecture, Azure configuration, troubleshooting, CI/CD and documentation. _TODO: add the citation format your course requires._
 
-## 12. Project Links
+## 12. Links
 
-- **GitHub:** [Add repository URL]
-- **Docker Hub:** https://hub.docker.com/u/bou0167
-- **GitHub Actions:** [View workflows](../../actions)
-- **Demo Video:** [Add YouTube link]
+- [GitHub repository](https://github.com/bout0167/bestbuy-cloud-native-store)
+- [GitHub Actions](https://github.com/bout0167/bestbuy-cloud-native-store/actions)
+- Demo video: _TODO: add YouTube link_

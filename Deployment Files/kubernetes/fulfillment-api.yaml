@@ -13,6 +13,8 @@ spec:
       labels:
         app: fulfillment-api
     spec:
+      strategy:
+        type: Recreate
       containers:
         - name: fulfillment-api
           image: bou0167/bestbuy-fulfillment-api:v1
@@ -26,8 +28,8 @@ spec:
                 name: fulfillment-api-secrets
           resources:
             requests:
-              cpu: "100m"
-              memory: "128Mi"
+              cpu: "25m"
+              memory: "64Mi"
             limits:
               cpu: "500m"
               memory: "512Mi"
