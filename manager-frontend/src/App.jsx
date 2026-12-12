@@ -73,7 +73,7 @@ function App() {
             </div>
 
             <section className="card">
-              <h2>Product Performance</h2>
+              <h2 color="#172554">Product Performance</h2>
 
               {analytics.product_performance?.length > 0 ? (
                 <table>

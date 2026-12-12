@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: employee-frontend
+  namespace: bestbuy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: employee-frontend
+  template:
+    metadata:
+      labels:
+        app: employee-frontend
+    spec:
+      containers:
+        - name: employee-frontend
+          image: bou0167/bestbuy-employee-frontend:aks-v1
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "300m"
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: employee-frontend-service
+  namespace: bestbuy
+spec:
+  type: LoadBalancer
+  selector:
+    app: employee-frontend
+  ports:
+    - port: 80
+      targetPort: 80

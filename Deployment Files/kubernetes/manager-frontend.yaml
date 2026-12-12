@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: manager-frontend
+  namespace: bestbuy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: manager-frontend
+  template:
+    metadata:
+      labels:
+        app: manager-frontend
+    spec:
+      containers:
+        - name: manager-frontend
+          image: bou0167/bestbuy-manager-frontend:aks-v1
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "300m"
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: manager-frontend-service
+  namespace: bestbuy
+spec:
+  type: LoadBalancer
+  selector:
+    app: manager-frontend
+  ports:
+    - port: 80
+      targetPort: 80

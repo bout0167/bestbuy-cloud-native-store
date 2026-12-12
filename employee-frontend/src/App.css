@@ -82,3 +82,121 @@ button:hover {
   margin-top: 20px;
   border-radius: 5px;
 }
+
+
+/* ===== Accessibility and contrast improvements ===== */
+
+/* Main text */
+body {
+  color: #1f2937;
+  background: #f4f6f9;
+}
+
+/* Make text inside content areas readable */
+main,
+.card,
+.cart-item,
+.checkout,
+.hero,
+.message {
+  color: #1f2937;
+}
+
+/* Headings */
+h1, h2, h3, h4, h5, h6 {
+  color: #172554;
+}
+
+/* Paragraphs and supporting text */
+p, label, small, li, span {
+  color: inherit;
+}
+
+/* Header */
+header {
+  color: #ffffff;
+}
+
+header h1,
+header p,
+header span {
+  color: #ffffff;
+}
+
+/* Buttons */
+button {
+  color: #ffffff;
+  background-color: #0046be;
+}
+
+button:hover {
+  background-color: #003087;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid #f59e0b;
+  outline-offset: 3px;
+}
+
+/* Customer header button */
+header button {
+  background: #ffffff;
+  color: #003087;
+}
+
+/* Form fields */
+input,
+select,
+textarea {
+  color: #1f2937;
+  background-color: #ffffff;
+  border: 1px solid #64748b;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #64748b;
+  opacity: 1;
+}
+
+/* Messages */
+.message {
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+
+/* Employee fulfillment status */
+.fulfilled {
+  color: #166534;
+}
+
+/* Manager statistics */
+.stats .card p {
+  color: #003087;
+}
+
+/* Manager tables */
+th {
+  color: #172554;
+  background: #dbeafe;
+}
+
+td {
+  color: #1f2937;
+}
+
+/* Footer */
+footer {
+  color: #4b5563;
+}
+
+/* Links */
+a {
+  color: #003087;
+  text-decoration: underline;
+}
+
+a:hover {
+  color: #001f5b;
+}

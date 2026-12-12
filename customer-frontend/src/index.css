@@ -95,6 +95,14 @@ p {
   margin: 0;
 }
 
+.hero h2 {
+  color: #172554 !important;
+}
+
+.hero p {
+  color: #1f2937 !important;
+}
+
 code,
 .counter {
   font-family: var(--mono);
