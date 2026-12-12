@@ -39,7 +39,7 @@ function App() {
       throw new Error(data.detail || "Fulfillment failed");
     }
 
-    setMessage(`Order #${id} fulfilled successfully!`);
+    setMessage(`Order #${id} submitted for fulfillment. Click Refresh to check its status.`);
 
     await loadOrders();
 

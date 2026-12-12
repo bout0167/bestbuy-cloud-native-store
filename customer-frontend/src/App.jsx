@@ -97,7 +97,7 @@ function App() {
       }
 
       setMessage(
-        `Order #${data.order_id} placed successfully! Total: $${data.total.toFixed(2)}`
+        `Order #${data.id} placed successfully! Total: $${data.total.toFixed(2)}`
       );
 
       setCart([]);

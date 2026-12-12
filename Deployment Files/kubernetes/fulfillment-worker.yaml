@@ -19,6 +19,8 @@ spec:
           imagePullPolicy: Always
           command: ["python", "worker.py"]
           envFrom:
+            - configMapRef:
+                name: bestbuy-config
             - secretRef:
                 name: fulfillment-api-secrets
           resources:

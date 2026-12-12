@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bestbuy-config
+  namespace: bestbuy
+data:
+  COSMOS_DATABASE: "BestBuyDB"
+  COSMOS_CONTAINER: "Orders"
+  SERVICE_BUS_QUEUE_NAME: "order-fulfillment"
+  EVENT_HUB_NAME: "order-events"

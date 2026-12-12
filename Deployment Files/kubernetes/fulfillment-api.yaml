@@ -20,6 +20,8 @@ spec:
           ports:
             - containerPort: 8003
           envFrom:
+            - configMapRef:
+                name: bestbuy-config
             - secretRef:
                 name: fulfillment-api-secrets
           resources:

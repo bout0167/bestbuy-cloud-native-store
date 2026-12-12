@@ -1,62 +1,80 @@
 # Best Buy Cloud-Native Store
 
-A cloud-native e-commerce application deployed on Microsoft Azure using React, FastAPI, Docker, and Azure Kubernetes Service (AKS).
+A cloud-native e-commerce application built with React, FastAPI, Docker, and Microsoft Azure.
 
-The project includes three separate web applications for customers, employees, and managers, supported by backend services, asynchronous order fulfillment, and real-time analytics.
+The application includes three web portals for customers, employees, and managers, supported by backend services, order processing, and business analytics.
 
-## 1. Project Features
+## 1. Features
 
-- **Customer Store:** Browse products, add items to the cart, and place orders.
-- **Employee Portal:** View customer orders and manage fulfillment.
-- **Manager Dashboard:** View order statistics, revenue, fulfilled orders, and product performance.
-- **Order Processing:** Process orders using Azure Service Bus and a background worker.
-- **Analytics:** Process order events using Azure Event Hubs and Azure Stream Analytics.
+- **Customer Store:** Browse products and place orders.
+- **Employee Portal:** View and manage customer orders.
+- **Manager Dashboard:** View sales, revenue, and product analytics.
+- **Order Processing:** Asynchronous fulfillment using Azure Service Bus.
+- **Analytics:** Event processing using Azure Event Hubs and Stream Analytics.
+- **Cloud Deployment:** Application components deployed to Azure Kubernetes Service (AKS).
+- **CI/CD:** Automated builds and deployments using GitHub Actions.
 
 ## 2. Architecture
 
-The application consists of six containerized components deployed to Azure Kubernetes Service.
+### Application Components
 
-| Component | Technology | Responsibility |
-|---|---|---|
-| Customer Frontend | React, Vite, Nginx | Customer shopping interface |
-| Employee Frontend | React, Vite, Nginx | Employee order interface |
-| Manager Frontend | React, Vite, Nginx | Analytics dashboard |
-| Store API | Python, FastAPI | Store and order operations |
-| Fulfillment API | Python, FastAPI | Fulfillment operations |
-| Fulfillment Worker | Python | Background order processing |
+| Component | Technology |
+|---|---|
+| Customer Frontend | React, Vite, Nginx |
+| Employee Frontend | React, Vite, Nginx |
+| Manager Frontend | React, Vite, Nginx |
+| Store API | Python, FastAPI |
+| Fulfillment API | Python, FastAPI |
+| Fulfillment Worker | Python |
 
 ### Azure Services
 
 | Service | Purpose |
 |---|---|
-| Azure Kubernetes Service (AKS) | Runs the six application components |
+| Azure Kubernetes Service | Runs the application |
 | Azure Cosmos DB | Stores orders and analytics |
-| Azure Service Bus | Handles asynchronous fulfillment messages |
+| Azure Service Bus | Handles fulfillment messages |
 | Azure Event Hubs | Receives order events |
-| Azure Stream Analytics | Processes events and generates analytics |
+| Azure Stream Analytics | Processes analytics data |
 
 ### Architecture Diagram
 
-![Best Buy Architecture](docs/architecture.png)
+```mermaid
+flowchart TB
+    C["Customer"] --> CF["Customer Frontend"]
+    E["Employee"] --> EF["Employee Frontend"]
+    M["Manager"] --> MF["Manager Frontend"]
 
-## 3. Application Workflow
+    CF --> SA["Store API"]
+    CF --> FA["Fulfillment API"]
+    EF --> FA
+    MF --> SA
 
-### Order Fulfillment
+    SA --> SB["Azure Service Bus"]
+    SB --> FW["Fulfillment Worker"]
+    FW --> DB["Cosmos DB"]
 
-1. A customer places an order through the Customer Frontend.
-2. The Store API processes the order and stores the order information in Cosmos DB.
-3. The Store API publishes an `OrderCreated` event to Event Hubs and sends a fulfillment message to Service Bus.
-4. The Fulfillment Worker processes the message from the `order-fulfillment` queue.
-5. The fulfillment process updates the order status in Cosmos DB.
-6. The Employee Portal displays the order and its status.
+    SA --> EH["Azure Event Hubs"]
+    EH --> ASA["Stream Analytics"]
+    ASA --> DB
 
-### Analytics
+    SA --> DB
+```
 
-1. Order events are sent to the `order-events` Event Hub.
-2. Stream Analytics reads and processes the events.
-3. The query calculates order, fulfillment, revenue, and product metrics using five-minute tumbling windows.
-4. The results are stored in the Cosmos DB `Analytics` container.
-5. The Manager Dashboard retrieves the analytics through the Store API.
+## 3. Order and Analytics Workflow
+
+**Order Fulfillment**
+1. Customer places an order.
+2. Store API saves the order in Cosmos DB.
+3. A fulfillment message is sent to Azure Service Bus.
+4. The Fulfillment Worker processes the message.
+5. Order status is updated.
+
+**Analytics**
+1. Order events are sent to Event Hubs.
+2. Stream Analytics processes the events using five-minute windows.
+3. Results are stored in Cosmos DB.
+4. The Manager Dashboard retrieves the analytics through the Store API.
 
 ## 4. Azure Configuration
 
@@ -65,37 +83,30 @@ The application consists of six containerized components deployed to Azure Kuber
 | Resource Group | `rg-bestbuy-store` |
 | AKS Cluster | `bestbuy-aks` |
 | Region | `mexicocentral` |
-| Kubernetes Namespace | `bestbuy` |
+| Namespace | `bestbuy` |
 | Cosmos DB Database | `BestBuyDB` |
 | Cosmos DB Containers | `Orders`, `Analytics` |
 | Service Bus Queue | `order-fulfillment` |
 | Event Hub | `order-events` |
-| Stream Analytics Input | `order-eventsordersinput` |
-| Stream Analytics Output | `Analytics` |
 
 ## 5. Docker Images
 
-The application components are published to Docker Hub under the `bou0167` account.
+All application images are published to Docker Hub.
 
-Frontend images deployed to AKS:
+| Component | Image |
+|---|---|
+| Customer Frontend | `bou0167/bestbuy-customer-frontend` |
+| Employee Frontend | `bou0167/bestbuy-employee-frontend` |
+| Manager Frontend | `bou0167/bestbuy-manager-frontend` |
+| Store API | `bou0167/bestbuy-store-api` |
+| Fulfillment API | `bou0167/bestbuy-fulfillment-api` |
+| Fulfillment Worker | `bou0167/bestbuy-fulfillment-worker` |
 
-- `bou0167/bestbuy-customer-frontend:aks-v1`
-- `bou0167/bestbuy-employee-frontend:aks-v1`
-- `bou0167/bestbuy-manager-frontend:aks-v1`
-
-Backend and worker images:
-
-- `bou0167/bestbuy-store-api`
-- `bou0167/bestbuy-fulfillment-api`
-- `bou0167/bestbuy-fulfillment-worker`
-
-Docker Hub: https://hub.docker.com/u/bou0167
+[Docker Hub](https://hub.docker.com/u/bou0167)
 
 ## 6. Kubernetes Deployment
 
-The six components are deployed in the `bestbuy` namespace.
-
-Connect to the cluster:
+Connect to AKS:
 
 ```bash
 az login
@@ -105,71 +116,49 @@ az aks get-credentials \
   --name bestbuy-aks
 ```
 
-Check deployments and pods:
+Deploy the Kubernetes manifests:
 
 ```bash
-kubectl get deployments -n bestbuy
-kubectl get pods -n bestbuy
+kubectl apply -f "Deployment Files/kubernetes/" -n bestbuy
 ```
 
-Check services:
+Check the deployment:
 
 ```bash
+kubectl get pods -n bestbuy
 kubectl get services -n bestbuy
 ```
 
-### Frontend Access and Public IP Limitation
+### Accessing the Frontends
 
-The Azure region had a public IP quota of three addresses for this deployment.
-
-The three allocated addresses were used by:
-- AKS outbound connectivity.
-- Store API LoadBalancer service.
-- Fulfillment API LoadBalancer service.
-
-This left no available public IP addresses for the three frontend LoadBalancer services. Their external IP assignments remained pending.
-
-Instead of requesting a quota increase, the frontend applications were accessed using Kubernetes port-forwarding.
+Due to the Azure public IP quota, the frontend applications are accessed using port-forwarding.
 
 Run each command in a separate terminal:
-
-**Customer:**
 
 ```bash
 kubectl port-forward svc/customer-frontend-service 5173:80 -n bestbuy
 ```
 
-**Employee:**
-
 ```bash
 kubectl port-forward svc/employee-frontend-service 5174:80 -n bestbuy
 ```
-
-**Manager:**
 
 ```bash
 kubectl port-forward svc/manager-frontend-service 5175:80 -n bestbuy
 ```
 
-Access the applications:
+| Application | URL |
+|---|---|
+| Customer | http://localhost:5173 |
+| Employee | http://localhost:5174 |
+| Manager | http://localhost:5175 |
 
-- Customer: http://localhost:5173
-- Employee: http://localhost:5174
-- Manager: http://localhost:5175
-
-The port-forward terminals must remain open while accessing the applications.
-
-### Frontend Deployment Strategy
-
-The frontend Deployments use the Kubernetes `Recreate` strategy.
-
-This was necessary because the AKS cluster had insufficient CPU capacity to run old and replacement frontend pods simultaneously during rolling updates.
+Keep the terminals open while using the applications.
 
 ## 7. Repository Structure
 
 ```text
 fullstack final/
-│
 ├── customer-frontend/
 ├── employee-frontend/
 ├── manager-frontend/
@@ -186,72 +175,37 @@ fullstack final/
 └── README.md
 ```
 
-## 8. Local Development
+## 8. CI/CD
 
-### Frontend
+GitHub Actions automates the build and deployment of all six application components.
 
-For each frontend:
+Each component has its own workflow, using a shared reusable workflow.
 
-```bash
-cd customer-frontend
-npm install
-npm run dev
-```
+The pipeline:
 
-Repeat for `employee-frontend` and `manager-frontend`.
+1. Builds the Docker image.
+2. Pushes the image to Docker Hub.
+3. Connects to AKS.
+4. Updates the corresponding Kubernetes Deployment.
+5. Verifies the deployment rollout.
 
-### Store API
+GitHub repository secrets:
 
-```bash
-cd store-api
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn main:app --reload --port 8001
-```
+- `DOCKERHUB_USERNAME`
+- `DOCKERHUB_TOKEN`
+- `KUBE_CONFIG`
 
-### Fulfillment API
+[View GitHub Actions](../../actions)
 
-```bash
-cd fulfillment-api
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn main:app --reload --port 8003
-```
+## 9. Monitoring
 
-### Fulfillment Worker
-
-Run separately:
-
-```bash
-cd fulfillment-api
-PYTHONPATH=.. python worker.py
-```
-
-The backend services require their corresponding Azure configuration and credentials.
-
-## 9. Testing and Monitoring
-
-Check application pods:
+Check application Pods:
 
 ```bash
 kubectl get pods -n bestbuy
 ```
 
-Check Store API logs:
-
-```bash
-kubectl logs deployment/store-api -n bestbuy --tail=50
-```
-
-Check Fulfillment API logs:
-
-```bash
-kubectl logs deployment/fulfillment-api -n bestbuy --tail=50
-```
-
-Check Fulfillment Worker logs:
+View worker logs:
 
 ```bash
 kubectl logs deployment/fulfillment-worker -n bestbuy --tail=50
@@ -263,30 +217,31 @@ Check analytics:
 curl http://172.195.85.99:8001/analytics
 ```
 
-The analytics response includes:
+The analytics endpoint returns order counts, fulfilled orders, revenue, items sold, and product performance.
 
-- `orders_created`
-- `fulfilled_orders`
-- `revenue`
-- `items_sold`
-- `product_performance`
+## 10. Estimated Azure Costs
 
-## 10. CI/CD
+The cost estimate is based on 10,000 orders per month.
 
-GitHub Actions workflows are maintained in:
+| Service | Monthly Cost (CAD) |
+|---|---:|
+| AKS / Compute | To calculate |
+| Cosmos DB | To calculate |
+| Service Bus | To calculate |
+| Event Hubs | To calculate |
+| Stream Analytics | To calculate |
+| Networking | To calculate |
+| **Total** | **To calculate** |
 
-```text
-.github/workflows/
-```
-
-Docker images are published to Docker Hub and Kubernetes manifests define the application deployments.
+[Azure Pricing Calculator](https://azure.microsoft.com/en-ca/pricing/calculator/)
 
 ## 11. AI Usage
 
-AI tools were used to assist with application development, Azure configuration, Docker and Kubernetes troubleshooting, and project documentation. Suggestions were reviewed and adapted during implementation and deployment.
+AI tools were used to assist with development, architecture, Azure configuration, troubleshooting, CI/CD, and documentation. Suggestions were reviewed and adapted during implementation.
 
 ## 12. Project Links
 
-- **GitHub Repository:** [Add repository URL]
+- **GitHub:** [Add repository URL]
 - **Docker Hub:** https://hub.docker.com/u/bou0167
-- **Architecture Diagram:** `docs/architecture.png`
+- **GitHub Actions:** [View workflows](../../actions)
+- **Demo Video:** [Add YouTube link]

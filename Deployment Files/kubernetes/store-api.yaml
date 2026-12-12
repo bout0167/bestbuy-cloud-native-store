@@ -20,6 +20,8 @@ spec:
           ports:
             - containerPort: 8001
           envFrom:
+            - configMapRef:
+                name: bestbuy-config
             - secretRef:
                 name: store-api-secrets
           resources:
