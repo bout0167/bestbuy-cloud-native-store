@@ -1,3 +1,4 @@
+
 from fastapi import FastAPI, HTTPException
 
 from db import connect
@@ -35,10 +36,16 @@ def fulfill_order(order_id: int):
             )
 
         if order["status"] == "Fulfilled":
-            return {
-                "message": "Order already fulfilled",
-                "order_id": order_id
-            }
+            raise HTTPException(
+                status_code=409,
+                detail="Order is already fulfilled"
+            )
+
+        if order["status"] != "Pending":
+            raise HTTPException(
+                status_code=400,
+                detail="Order cannot be fulfilled"
+            )
 
         connection.execute(
             """

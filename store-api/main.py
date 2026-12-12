@@ -1,10 +1,9 @@
+
 import os
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-import httpx
-
-from fastapi import FastAPI, BackgroundTasks, HTTPException
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
@@ -14,35 +13,13 @@ from db import connect, initialize_database
 
 load_dotenv()
 
-FULFILLMENT_URL = os.getenv("FULFILLMENT_API_URL")
-
 
 PRODUCTS = [
-    {
-        "id": 1,
-        "name": "iPhone 17",
-        "price": 1099.99
-    },
-    {
-        "id": 2,
-        "name": "MacBook Air",
-        "price": 1499.99
-    },
-    {
-        "id": 3,
-        "name": "Samsung Galaxy S26",
-        "price": 999.99
-    },
-    {
-        "id": 4,
-        "name": "Sony WH-1000XM6",
-        "price": 499.99
-    },
-    {
-        "id": 5,
-        "name": "iPad Air",
-        "price": 799.99
-    }
+    {"id": 1, "name": "iPhone 17", "price": 1099.99},
+    {"id": 2, "name": "MacBook Air", "price": 1499.99},
+    {"id": 3, "name": "Samsung Galaxy S26", "price": 999.99},
+    {"id": 4, "name": "Sony WH-1000XM6", "price": 499.99},
+    {"id": 5, "name": "iPad Air", "price": 799.99}
 ]
 
 
@@ -60,29 +37,25 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "http://localhost:5175"
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"]
 )
 
 
-class OrderRequest(BaseModel):
-    customer_name: Annotated[str, Field(min_length=1)]
+class OrderItem(BaseModel):
     product_id: int
     quantity: Annotated[int, Field(gt=0, le=100)]
 
 
-async def send_to_fulfillment(order_id: int):
-    try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            response = await client.post(
-                f"{FULFILLMENT_URL}/fulfill/{order_id}"
-            )
-            response.raise_for_status()
-
-    except Exception as error:
-        print(f"Fulfillment handoff failed: {error}")
+class OrderRequest(BaseModel):
+    customer_name: Annotated[str, Field(min_length=1, max_length=100)]
+    items: Annotated[list[OrderItem], Field(min_length=1)]
 
 
 @app.get("/")
@@ -101,24 +74,48 @@ def get_products():
 
 
 @app.post("/orders", status_code=201)
-def create_order(
-    order: OrderRequest,
-    background_tasks: BackgroundTasks
-):
-    product = next(
-        (p for p in PRODUCTS if p["id"] == order.product_id),
-        None
-    )
+def create_order(order: OrderRequest):
 
-    if not product:
-        raise HTTPException(
-            status_code=404,
-            detail="Product not found"
+    prepared_items = []
+    total = 0
+    total_quantity = 0
+
+    for item in order.items:
+
+        product = next(
+            (p for p in PRODUCTS if p["id"] == item.product_id),
+            None
         )
 
-    total = round(product["price"] * order.quantity, 2)
+        if not product:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Product {item.product_id} not found"
+            )
+
+        subtotal = round(product["price"] * item.quantity, 2)
+
+        prepared_items.append({
+            "product_id": product["id"],
+            "product_name": product["name"],
+            "quantity": item.quantity,
+            "unit_price": product["price"],
+            "subtotal": subtotal
+        })
+
+        total += subtotal
+        total_quantity += item.quantity
+
+    total = round(total, 2)
+
+    first_product = (
+        prepared_items[0]["product_name"]
+        if len(prepared_items) == 1
+        else "Multiple products"
+    )
 
     with connect() as connection:
+
         cursor = connection.execute(
             """
             INSERT INTO orders (
@@ -132,10 +129,10 @@ def create_order(
             VALUES (?, ?, ?, ?, ?, ?)
             """,
             (
-                order.customer_name,
-                product["name"],
-                order.quantity,
-                product["price"],
+                order.customer_name.strip(),
+                first_product,
+                total_quantity,
+                round(total / total_quantity, 2),
                 total,
                 "Pending"
             )
@@ -143,17 +140,34 @@ def create_order(
 
         order_id = cursor.lastrowid
 
-    background_tasks.add_task(
-        send_to_fulfillment,
-        order_id
-    )
+        for item in prepared_items:
+            connection.execute(
+                """
+                INSERT INTO order_items (
+                    order_id,
+                    product_id,
+                    product_name,
+                    quantity,
+                    unit_price,
+                    subtotal
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    order_id,
+                    item["product_id"],
+                    item["product_name"],
+                    item["quantity"],
+                    item["unit_price"],
+                    item["subtotal"]
+                )
+            )
 
     return {
         "message": "Order placed successfully",
         "order_id": order_id,
         "customer_name": order.customer_name,
-        "product": product["name"],
-        "quantity": order.quantity,
+        "items": prepared_items,
         "total": total,
         "status": "Pending"
     }
@@ -161,33 +175,66 @@ def create_order(
 
 @app.get("/orders")
 def get_orders():
+
     with connect() as connection:
-        rows = connection.execute(
+
+        orders = connection.execute(
             "SELECT * FROM orders ORDER BY id DESC"
         ).fetchall()
 
-    return [dict(row) for row in rows]
+        result = []
+
+        for order in orders:
+
+            items = connection.execute(
+                """
+                SELECT * FROM order_items
+                WHERE order_id = ?
+                """,
+                (order["id"],)
+            ).fetchall()
+
+            order_data = dict(order)
+            order_data["items"] = [dict(item) for item in items]
+
+            result.append(order_data)
+
+    return result
 
 
 @app.get("/orders/{order_id}")
 def get_order(order_id: int):
+
     with connect() as connection:
-        row = connection.execute(
+
+        order = connection.execute(
             "SELECT * FROM orders WHERE id = ?",
             (order_id,)
         ).fetchone()
 
-    if not row:
-        raise HTTPException(
-            status_code=404,
-            detail="Order not found"
-        )
+        if not order:
+            raise HTTPException(
+                status_code=404,
+                detail="Order not found"
+            )
 
-    return dict(row)
+        items = connection.execute(
+            """
+            SELECT * FROM order_items
+            WHERE order_id = ?
+            """,
+            (order_id,)
+        ).fetchall()
+
+    result = dict(order)
+    result["items"] = [dict(item) for item in items]
+
+    return result
 
 
 @app.get("/analytics")
 def get_analytics():
+
     with connect() as connection:
 
         summary = connection.execute("""
@@ -201,12 +248,13 @@ def get_analytics():
 
         products = connection.execute("""
             SELECT
-                product_name,
-                SUM(quantity) AS units_sold,
-                SUM(total) AS revenue
-            FROM orders
-            WHERE status = 'Fulfilled'
-            GROUP BY product_name
+                oi.product_name,
+                SUM(oi.quantity) AS units_sold,
+                SUM(oi.subtotal) AS revenue
+            FROM order_items oi
+            JOIN orders o ON oi.order_id = o.id
+            WHERE o.status = 'Fulfilled'
+            GROUP BY oi.product_name
             ORDER BY units_sold DESC
         """).fetchall()
 

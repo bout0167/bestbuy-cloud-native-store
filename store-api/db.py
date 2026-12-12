@@ -1,3 +1,4 @@
+
 import sqlite3
 from pathlib import Path
 
@@ -15,6 +16,7 @@ def connect():
 
 def initialize_database():
     with connect() as connection:
+
         connection.execute("""
             CREATE TABLE IF NOT EXISTS orders (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -25,5 +27,18 @@ def initialize_database():
                 total REAL NOT NULL,
                 status TEXT NOT NULL DEFAULT 'Pending',
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS order_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                order_id INTEGER NOT NULL,
+                product_id INTEGER NOT NULL,
+                product_name TEXT NOT NULL,
+                quantity INTEGER NOT NULL,
+                unit_price REAL NOT NULL,
+                subtotal REAL NOT NULL,
+                FOREIGN KEY (order_id) REFERENCES orders(id)
             )
         """)
