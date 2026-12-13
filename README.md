@@ -177,7 +177,7 @@ Source: [Azure Pricing Calculator](https://azure.microsoft.com/en-ca/pricing/cal
 
 ## 11. Starter Code and AI Use
 
-**Starter code:** _TODO: name anything you reused and what you changed, or state that none was used._
+**Starter code:** no starter code was used from the algonquin pet store
 
 **AI use:** ChatGPT (OpenAI) and Claude (Anthropic) were used as development assistants and guides throughout the project. They helped with architecture planning, code development, troubleshooting, Azure configuration, Docker, Kubernetes, GitHub Actions, analytics, documentation, and providing step-by-step implementation and deployment instructions.
 
