@@ -2,6 +2,8 @@
 
 A cloud-native store built with React, FastAPI, Docker and Microsoft Azure. Customers place orders, employees fulfill them, and managers view sales analytics.
 
+**Student Name**: Nada Boutou
+**Student Number**: 041174001
 ## 1. Architecture
 
 ```mermaid
@@ -45,7 +47,7 @@ Business question: **Which products sell the most units, and how much revenue do
 
 Revenue and units are counted when an order is created, including orders not yet fulfilled.
 
-**How the result is checked:** _TODO: add your Stream Analytics query and a comparison of its totals with the `Orders` container._
+**How the result is checked:** [analytics/query.sql](analytics/query.sql)
 
 **Limitation:** if publishing an event fails, the order is still saved, so analytics can undercount.
 
@@ -161,7 +163,7 @@ Assumptions: 10,000 orders per month (about 20,000 events), `mexicocentral`, 730
 | Cosmos DB | Serverless, about 4 million RUs and 1 GB | 1.79 |
 | **Total** | | **360.24** |
 
-Source: [Azure Pricing Calculator](https://azure.microsoft.com/en-ca/pricing/calculator/). _TODO: verify each price there and add your saved estimate link._
+Source: [Azure Pricing Calculator](https://azure.microsoft.com/en-ca/pricing/calculator/).
 
 **Main cost:** Stream Analytics bills while running, even with little traffic. A scheduled summary job could cost less, but would need custom code.
 
@@ -177,10 +179,10 @@ Source: [Azure Pricing Calculator](https://azure.microsoft.com/en-ca/pricing/cal
 
 **Starter code:** _TODO: name anything you reused and what you changed, or state that none was used._
 
-**AI use:** AI tools, including Claude (Anthropic), helped with development, architecture, Azure configuration, troubleshooting, CI/CD and documentation. _TODO: add the citation format your course requires._
+**AI use:** ChatGPT (OpenAI) and Claude (Anthropic) were used as development assistants and guides throughout the project. They helped with architecture planning, code development, troubleshooting, Azure configuration, Docker, Kubernetes, GitHub Actions, analytics, documentation, and providing step-by-step implementation and deployment instructions.
+
+All suggestions were reviewed, tested, and adapted during development.
 
 ## 12. Links
-
-- [GitHub repository](https://github.com/bout0167/bestbuy-cloud-native-store)
 - [GitHub Actions](https://github.com/bout0167/bestbuy-cloud-native-store/actions)
-- Demo video: _TODO: add YouTube link_
+- Demo video: [https://youtu.be/iHMAqwec__Y](https://youtu.be/iHMAqwec__Y)
