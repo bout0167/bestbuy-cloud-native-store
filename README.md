@@ -3,7 +3,7 @@
 A cloud-native store built with React, FastAPI, Docker and Microsoft Azure. Customers place orders, employees fulfill them, and managers view sales analytics.
 
 **Student Name**: Nada Boutou
-**Student Number**: 041174001
+
 ## 1. Architecture
 
 ```mermaid
@@ -185,4 +185,4 @@ All suggestions were reviewed, tested, and adapted during development.
 
 ## 12. Links
 - [GitHub Actions](https://github.com/bout0167/bestbuy-cloud-native-store/actions)
-- Demo video: [https://youtu.be/iHMAqwec__Y](https://youtu.be/iHMAqwec__Y)
+
